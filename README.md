@@ -74,6 +74,61 @@ The resolver is the defender's best sensor in this space, and the telemetry is n
 One finding from two separate telco estates shapes how I report this whole area: the open-recursion problem was not on the client's resolvers at all -- it was on the CPE fleet they had shipped to customers years earlier, making the client an amplifier for third-party attacks at a scale their own DDoS story never accounted for. Assess everything you operate, including the things you shipped to other people.
 
 **Your DNS namespace is the most accurate map of your organization anyone has ever drawn. The only question is who gets to read it.**
+## The dialectic: the strongest defense, stated honestly
+
+The strongest DNS posture I have reviewed: DNSSEC signed and validated end to end, AXFR refused to everyone, the public and internal zones served by separate resolver stacks with no shared cache, recursive resolvers locked to approved upstreams over DoT, response rate limiting on every authoritative server, a registrar lock plus DNSSEC delegation check as a monitored control, and DNS query logging flowing into the SIEM with a retention measured in years.
+
+The bypass evolution, each rung from real engagements. Where the defense genuinely holds: against off-path spoofing and casual enumeration. Who owns the registrar account this quarter?
+
+## End-to-end trace: one subdomain delegation, from dangling CNAME to mail interception
+
+Follow one artifact: a dangling CNAME on a corporate zone, and its path to account takeover.
+
+1. Inventory. Attacker enumerates every record in the target zone from the outside; one `support` CNAME points at a third-party help desk host that no longer exists. Transition: a stale record becomes attacker-claimable infrastructure.
+2. Claim. The attacker registers the vanished tenant on the SaaS provider and receives the hostname.
+3. Trust harvest. The subdomain inherits the parent's wildcard TLS issuance path and cookie scope; attacker serves a convincing login page at a name users already trust. Transition: namespace control becomes phishing with the company's own brand.
+4. Mail path. The attacker adds an MX record on the claimed subdomain; mail addressed to `*@support.example.com` now resolves to them. Transition: email interception, including password-reset messages for any account that uses a subdomain address.
+5. Reset. A password reset sent to such an address is read by the attacker; the reset link completes from their infrastructure. Transition: full account takeover, with no artifact on the company's own servers.
+6.
+
+The audit lesson: the zone was technically correct at every hop the DNS team controls; the failure was that record inventory was nobody's job. Dangling delegation is where DNS security actually fails, and a record-expiry review is cheaper than the incident.
+
+## Actor tiers: the same zone, three opponents
+
+Script kiddie: runs a subdomain-takeover scanner across the zone, claims nothing because the fingerprint service cannot detect this provider, and settles for pointing a parked page at the hostname.
+
+Organized intrusion set: enumerates the internal namespace through the misconfigured recursive resolver over weeks, at human speeds, mapping service hostnames and VPN endpoints before touching anything.
+
+Advanced actor: skips the zone entirely and goes for registration control -- registrar account phishing, a compromised DNS admin's session, or a social-engineered transfer at the provider.
+
+## Detection engineering artifact: Sigma for NXDOMAIN enumeration
+
+The control that catches hop-time enumeration and slow internal mapping: alert on NXDOMAIN volume and entropy per source. In Sigma:
+
+```yaml
+title: High NXDOMAIN Rate From Single Source
+status: experimental
+logsource:
+category: dns_query
+product: resolver # recursive resolver query logs
+detection:
+selection:
+response_code: 'NXDOMAIN'
+condition: selection | count() by source_ip > 100 window: 5m
+falsepositives:
+- misconfigured application with stale hardcoded hostnames
+level: medium
+```
+
+False-positive budget, argued honestly: a bare NXDOMAIN threshold fires on every misconfigured batch job -- in one environment I tuned, four cron jobs produced 90 percent of the volume. The cost you cannot waive: resolver query logging with source attribution, on every recursive server including the split-horizon internal one. That logging is also what makes the dangling-record inventory possible -- the queries prove which hostnames are still used, so expiry review can retire records without breaking anything.
+
+## What I would hunt next
+
+Three surfaces this topic implies. The split-horizon leak check: attack the internal namespace from outside every resolver you can reach, because the boundary you assumed is a forward-zone config away from gone.
+
+---
+
+**Hasan Adibara** -- Pentest Team Lead (MTN Irancell), Red Team Operations, Web & Network Penetration Testing. PTES / OWASP / MITRE ATT&CK.
 
 ---
 
