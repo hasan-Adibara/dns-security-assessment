@@ -1,0 +1,23 @@
+# Lab: DNS security assessment -- offline auditor (maps to v5-poc/dns-security-assessment-poc.py)
+# Scope: run the AXFR classification, spoof-race math, tunnel bandwidth budget, dangling-CNAME
+#        inventory, and cache half-life calculations against an embedded fixture zone.
+# No DNS queries are sent. Time: about 5 minutes.
+#
+## Steps
+# 1. Verify python exists:
+#      python --version          # 3.8+ is fine
+# 2. Run the auditor:
+#      python v5-poc/dns-security-assessment-poc.py
+# 3. Expected output (verified):
+#      - AXFR classification: 4 servers -> 1 TRANSFER, 1 FILTERED, 1 REFUSED, 1 NOTIMP
+#        (the lesson: a TIMEOUT is NOT a REFUSED is NOT a NOTIMP -- record the response code verbatim)
+#      - Spoof race: 2^16 txid-only vs 2^32 with port randomization; expected win 59.7 h at 10k forged replies/s
+#      - Tunnel budget: 10 q/s x 40..190 B = 3..15 kbit/s = 1.4..6.8 MB/h (credential scale, not database scale)
+#      - Dangling CNAMEs: 1 of 8 records dangling (support -> helpdesk-host.herokuapp.com)
+#      - Half-life: TTL 3600 s vs 300 s -> 12.0x poison-exposure window reduction
+#      - SUMMARY: axfr=1/4 transferable race=59.7h tunnel=1.4-6.8MB/h dangling=1 ttl-gap=12.0x
+# 4. Optional live variant (only against a zone you own): repeat step 1's AXFR loop from the README
+#    against your own domain and classify every response code the same way.
+#
+## Teardown
+# Nothing to tear down -- the script is read-only and writes no files.
