@@ -150,13 +150,13 @@ The companion lab (`v5-lab/dns-security-assessment-lab.yml`) runs the same five 
 
 **Hasan Adibara** -- Pentest Team Lead (MTN Irancell), Red Team Operations, Web & Network Penetration Testing. PTES / OWASP / MITRE ATT&CK.
 
-## The senior layer
+## Beyond the method
 
-### Where it breaks at scale
+### The scale wall
 Zone-transfer and recursion checks are the entry ticket; the senior surface is *DNS as the estate's implicit service directory* — internal zones that leak the topology, service records that advertise the management plane, and the split-horizon boundary that one admin bridged in 2021. At scale the internal DNS inventory is reconnaissance infrastructure: whoever maps it maps the estate.
 
 ### The advanced variant
 Three advanced lines: *subdomain and dangling-record strategy at scale* (the delegated zone nobody renews, the vendor CNAME for a service that ended — each is a takeover primitive aimed at the client's brand), *cache-position attacks* (the resolver that forwards to a partner resolver across the interconnect — a poisoning and a visibility boundary at once), and *DNS as covert channel* — testing whether the exfiltration and C2 paths the defender cannot easily see are actually available, then writing the detection rule that would make them visible. The advanced report treats DNS as both target and transport.
 
-### The hand-off
+### Related notes
 The takeover-primitive economics pair with `open-redirect-chains` (brand-trust exploitation) and `osint-methodology-notes` (external surface discovery); the detection-rule deliverable belongs in `sigma-detection-rules`.
