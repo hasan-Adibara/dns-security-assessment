@@ -42,11 +42,11 @@ dnscat2-v0.07 --dns "domain=tunnel.corp.example,port=53"    # server side
 
 On most assessments the honest answer is silence. Flow tools see the volume anomaly eventually, content inspection sees nothing, and no policy exists to alert on high-entropy label patterns. The bandwidth math explains both the durability and the limit: a DNS label caps at 63 characters and a name at 253, so a realistic encoded payload per query is 40-190 bytes; at a patient 10 queries per second that is roughly 3 to 15 kilobits per second, which will not dump a database in an afternoon but moves credentials, screenshots, and keystrokes comfortably, forever. Also assess the egress posture: are client resolvers forced (all UDP/53 and TCP/53 egress blocked except the designated resolvers), or can a compromised host query arbitrary nameservers directly -- the configuration tunneling needs and the one I most commonly find on server segments. DoH changes the calculus again: a browser can tunnel past the resolver entirely. The report framing: DNS is the one protocol every host may speak to an untrusted destination, and an unforced resolver egress policy is an exfiltration grant with nobody's signature on it.
 
-## The operator decision path
+## Forks in the road
 
 DNS work forks early, and two forks have cost me time before I learned them. Fork one: where do you test open recursion from? The tempting option is your VPS, because it is one SSH session away. Wrong turn -- resolver ACLs are source-aware, and the answer from a datacenter IP tells you nothing about the answer from the guest Wi-Fi, the customer CPE range, or the IPv6 prefix, which is where the real exposures live. Fork two: how do you report DNSSEC absence? The tempting option is red, high severity, top of the report. Wrong turn -- against a competent network engineering audience, "no DNSSEC" presented as equivalent to an open resolver destroys the report's credibility, because they know full-chain validation is a multi-month program with real availability risk. The right call is splitting spoofable-identity findings (attack-relevant: unregistered lookalikes, no DMARC on mail domains) from protocol best-practice gaps (advisory). Fork three: the tunnel test -- run it broad or run it silent? Tempting option: a big flashy tunnel the SOC is sure to see. Wrong turn twice: if it alerts, you have proven only that volume triggers them, not that encoded labels would; if it does not alert, you have pumped gigabytes of suspicious traffic through a production resolver. The correct design is a modest, patient tunnel at realistic attacker rates in an agreed window, with resolver-side query logs pulled afterward -- the log diff is the evidence, not the alert.
 
-## Opsec and cost accounting
+## Cost accounting
 
 DNS testing is quiet by nature and the costs are easy to misjudge. AXFR attempts against authoritative servers are logged and are never legitimate in production -- cost is a line in someone's log, negligible, but coordinate if the client's DNS provider auto-blocks scanning sources, because a blocked source IP can silence the rest of your external testing. Recursion probes are single queries per resolver: nearly free. The internal enumeration pass costs the same as any authenticated user's browsing -- effectively zero. The tunnel test is the loudest item: sustained anomalous query volume from one host, with the volume being the point; the risk of triaging a real incident if the SOC sees it mid-window without context is why the window, the source host, and a contact number are agreed in writing first. The loudest step in artifact terms is internal dynamic-update testing: a successful register or overwrite writes to the zone's audit trail, so I test against a throwaway name in a throwaway zone and restore state immediately. The overall shape: no record writes in client zones, no query floods, no registrar-level anything.
 
@@ -75,13 +75,13 @@ One finding from two separate telco estates shapes how I report this whole area:
 
 **Your DNS namespace is the most accurate map of your organization anyone has ever drawn. The only question is who gets to read it.**
 
-## The dialectic: the strongest defense, stated honestly
+## Steel-manning the defense: the strongest defense, stated honestly
 
 The strongest DNS posture I have reviewed: DNSSEC signed and validated end to end, AXFR refused to everyone, the public and internal zones served by separate resolver stacks with no shared cache, recursive resolvers locked to approved upstreams over DoT, response rate limiting on every authoritative server, a registrar lock plus DNSSEC delegation check as a monitored control, and DNS query logging flowing into the SIEM with a retention measured in years.
 
 The bypass evolution, each rung from real engagements. Where the defense genuinely holds: against off-path spoofing and casual enumeration.
 
-## End-to-end trace: one subdomain delegation, from dangling CNAME to mail interception
+## One run, start to finish: one subdomain delegation, from dangling CNAME to mail interception
 
 Follow one artifact: a dangling CNAME on a corporate zone, and its path to account takeover.
 
